@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Gana Particles - Fixed Text Only</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', sans-serif; }
+        #info {
+            position: absolute; top: 20px; left: 20px; color: white;
+            background: rgba(0,0,0,0.8); padding: 15px; border-radius: 12px;
+            border-left: 5px solid #00f7ff; z-index: 10; pointer-events: none;
+        }
+        video { transform: scaleX(-1); position: absolute; bottom: 20px; right: 20px; 
+                width: 140px; border-radius: 50%; opacity: 0.4; border: 2px solid #00f7ff; }
+        .mode-active { color: #00f7ff; font-weight: bold; text-shadow: 0 0 10px #00f7ff; }
+    #info {
+    position: absolute; top: 20px; left: 20px; color: white;
+    background: rgba(0,0,0,0.8); padding: 15px; border-radius: 12px;
+    border-left: 5px solid #00f7ff; z-index: 10; pointer-events: none;
+    display: none; /* TAMBAHKAN BARIS INI */
+}
+    </style>
+</head>
+<body>
+
+    <div id="info">
+        <b>MODE: <span id="mode-text" class="mode-active">MENCARI TANGAN...</span></b><br><br>
+    </div>
+
+    <video id="video" autoplay></video>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.152.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.152.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+        import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+        import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const particleCount = 9000;
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+
+        for (let i = 0; i < particleCount * 3; i++) {
+            positions[i] = (Math.random() - 0.5) * 20;
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const material = new THREE.PointsMaterial({
+            size: 0.03, vertexColors: true, blending: THREE.AdditiveBlending,
+            transparent: true, opacity: 0.8, depthTest: false
+        });
+
+        const particles = new THREE.Points(geometry, material);
+        scene.add(particles);
+        camera.position.z = 10;
+
+        const targets = { heart: [], flower: [], saturn: [], text: [], riyadi: [], ilham: [], idle: [] };
+        let currentMode = 'idle';
+        let prevMode = 'idle';
+        const handData = { x: 0, y: 0, z: 0, active: false };
+
+        function sampleFromMesh(geo, targetArray, count) {
+            geo.computeBoundingBox();
+            geo.center();
+            const tempMesh = new THREE.Mesh(geo);
+            const sampler = new MeshSurfaceSampler(tempMesh).build();
+            const tempVec = new THREE.Vector3();
+            for (let i = 0; i < count; i++) {
+                sampler.sample(tempVec);
+                targetArray.push(tempVec.clone());
+            }
+        }
+
+        const loader = new FontLoader();
+        loader.load('https://unpkg.com/three@0.152.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
+            // Inisialisasi Teks (Satu Baris)
+            sampleFromMesh(new TextGeometry(' Barakallah fii umrik Gana', { font, size: 0.4, height: 0.1 }), targets.text, particleCount);
+            sampleFromMesh(new TextGeometry('Bahagia Selalu Ya....', { font, size: 0.6, height: 0.1 }), targets.riyadi, particleCount);
+            sampleFromMesh(new TextGeometry('Doa Terbaik Untukmu...', { font, size: 0.6, height: 0.1 }), targets.ilham, particleCount);
+
+            for (let i = 0; i < particleCount; i++) {
+                // Heart
+                const t = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()); 
+                targets.heart.push(new THREE.Vector3(r*0.2*(16*Math.pow(Math.sin(t),3)), r*0.2*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)), (Math.random()-0.5)*0.8));
+                
+                // Flower
+                const ang = Math.random() * Math.PI * 2;
+                const rf = 2.5 * Math.cos(4 * ang) * Math.sqrt(Math.random());
+                targets.flower.push(new THREE.Vector3(rf * Math.cos(ang), rf * Math.sin(ang), (Math.random()-0.5)*0.5));
+                
+                // Saturn
+                if (i < particleCount * 0.4) targets.saturn.push(new THREE.Vector3().setFromSphericalCoords(1.2, Math.random()*Math.PI, Math.random()*Math.PI*2));
+                else {
+                    const rs = 1.8 + Math.random() * 1.0;
+                    const as = Math.random() * Math.PI * 2;
+                    targets.saturn.push(new THREE.Vector3(Math.cos(as)*rs, (Math.random()-0.5)*0.1, Math.sin(as)*rs));
+                }
+                targets.idle.push(new THREE.Vector3((Math.random()-0.5)*20, (Math.random()-0.5)*15, (Math.random()-0.5)*15));
+            }
+        });
+
+        const videoElement = document.getElementById('video');
+        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.7 });
+
+        hands.onResults((results) => {
+            if (results.multiHandLandmarks && results.multiHandLandmarks[0]) {
+                const lm = results.multiHandLandmarks[0];
+                handData.active = true;
+                handData.x = -(lm[9].x - 0.5) * 15; 
+                handData.y = -(lm[9].y - 0.5) * 10;
+                
+                const dist = Math.sqrt(Math.pow(lm[0].x - lm[9].x, 2) + Math.pow(lm[0].y - lm[9].y, 2));
+                handData.z = (dist - 0.2) * 20; 
+
+                const thumbOpen = lm[4].x > lm[3].x; 
+                const indexOpen = lm[8].y < lm[6].y;
+                const middleOpen = lm[12].y < lm[10].y;
+                const ringOpen = lm[16].y < lm[14].y;
+                const pinkyOpen = lm[20].y < lm[18].y;
+
+                const openCount = [thumbOpen, indexOpen, middleOpen, ringOpen, pinkyOpen].filter(Boolean).length;
+
+                // Perbaikan mapping mode ke target array
+                if (openCount === 0) currentMode = 'heart';
+                else if (openCount === 1) currentMode = 'flower';
+                else if (openCount === 2) currentMode = 'saturn';
+                else if (openCount === 3) currentMode = 'riyadi';
+                else if (openCount === 4) currentMode = 'ilham';
+                else if (openCount >= 5) currentMode = 'text';
+
+                if(currentMode !== prevMode) {
+                    particles.rotation.set(0, 0, 0);
+                    prevMode = currentMode;
+                }
+                document.getElementById('mode-text').innerText = currentMode.toUpperCase();
+            } else {
+                handData.active = false;
+                currentMode = 'idle';
+                document.getElementById('mode-text').innerText = "ACAK";
+            }
+        });
+
+        new Camera(videoElement, {
+            onFrame: async () => { await hands.send({ image: videoElement }); },
+            width: 640, height: 480
+        }).start();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const pos = geometry.attributes.position.array;
+            const col = geometry.attributes.color.array;
+            const targetData = targets[currentMode];
+
+            if (targetData && targetData.length > 0) {
+                for (let i = 0; i < particleCount; i++) {
+                    const i3 = i * 3;
+                    const t = targetData[i % targetData.length]; // Gunakan modulo agar aman
+                    let tx = t.x + (handData.active ? handData.x : 0);
+                    let ty = t.y + (handData.active ? handData.y : 0);
+                    let tz = t.z + (handData.active ? handData.z : 0);
+
+                    pos[i3]   += (tx - pos[i3]) * 0.1;
+                    pos[i3+1] += (ty - pos[i3+1]) * 0.1;
+                    pos[i3+2] += (tz - pos[i3+2]) * 0.1;
+
+                    // Pewarnaan berdasarkan Mode
+                    if (currentMode === 'idle') { col[i3]=0.2; col[i3+1]=0.2; col[i3+2]=0.4; }
+                    else if (currentMode === 'text') { col[i3]=0; col[i3+1]=1; col[i3+2]=0.8; }
+                    else if (currentMode === 'riyadi') { col[i3]=0; col[i3+1]=1; col[i3+2]=0.5; }
+                    else if (currentMode === 'ilham') { col[i3]=1; col[i3+1]=0.6; col[i3+2]=0; }
+                    else if (currentMode === 'heart') { col[i3]=1; col[i3+1]=0.1; col[i3+2]=0.2; }
+                    else if (currentMode === 'flower') { col[i3]=1; col[i3+1]=0.5; col[i3+2]=0.8; }
+                    else { col[i3]=1; col[i3+1]=0.8; col[i3+2]=0.2; }
+                }
+            }
+            geometry.attributes.position.needsUpdate = true;
+            geometry.attributes.color.needsUpdate = true;
+            
+            if (currentMode === 'idle') particles.rotation.y += 0.005;
+            else {
+                particles.rotation.y += (0 - particles.rotation.y) * 0.1;
+                particles.rotation.x += (0 - particles.rotation.x) * 0.1;
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>
